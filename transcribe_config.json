@@ -1,0 +1,15 @@
+{
+  "model": "large",
+  "language": "Japanese",
+  "task": "transcribe",
+  "device": "cuda",
+  "output_format": "srt",
+  "output_dir": "./outputs",
+  "input_dir": "./inputs",
+  "transcribe_options": {
+    "temperature": 0.0,
+    "beam_size": 5,
+    "patience": 1.0,
+    "word_timestamps": true
+  }
+}
