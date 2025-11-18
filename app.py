@@ -12,6 +12,7 @@ import torch
 import streamlit as st
 from datetime import datetime
 
+from silence_chunker import SilenceChunkingConfig, transcribe_with_silence_chunks
 from whisper_options import build_transcribe_options
 
 # ページ設定
@@ -79,6 +80,41 @@ def main():
     if device == "CPU":
         st.sidebar.warning("GPUが検出されませんでした。処理が遅くなる可能性があります。")
     
+    st.sidebar.markdown("### 無音区間の処理")
+    chunking_enabled = st.sidebar.checkbox(
+        "無音で区切ってから文字起こし",
+        value=True,
+        help="長時間音声で同じ字幕や単語が繰り返される問題を抑えるため、無音毎に音声を分割します",
+    )
+    min_silence_len = st.sidebar.slider(
+        "無音判定の最小長 (ms)",
+        min_value=200,
+        max_value=2000,
+        value=700,
+        step=100,
+    )
+    silence_threshold_offset = st.sidebar.slider(
+        "無音判定のしきい値 (平均からの-dB)",
+        min_value=5,
+        max_value=40,
+        value=16,
+        step=1,
+    )
+    silence_seek_step = st.sidebar.slider(
+        "無音検出のシークステップ (ms)",
+        min_value=1,
+        max_value=20,
+        value=5,
+        step=1,
+    )
+    silence_padding = st.sidebar.slider(
+        "チャンク前後の余白 (ms)",
+        min_value=0,
+        max_value=1000,
+        value=200,
+        step=50,
+    )
+
     # サイドバーにGitHubリンク
     st.sidebar.markdown("---")
     st.sidebar.markdown("[GitHubリポジトリ](https://github.com/yourusername/whisper-transcription)")
@@ -130,7 +166,20 @@ def main():
                     )
 
                     # 斁E��起こし実衁E
-                    result = model.transcribe(temp_filename, **transcribe_options)
+                    chunk_config = SilenceChunkingConfig(
+                        enabled=chunking_enabled,
+                        min_silence_len=min_silence_len,
+                        silence_threshold_offset=silence_threshold_offset,
+                        seek_step=silence_seek_step,
+                        padding_ms=silence_padding,
+                    )
+
+                    result = transcribe_with_silence_chunks(
+                        model,
+                        temp_filename,
+                        transcribe_options,
+                        chunk_config,
+                    )
                     
                     transcribe_end = time.time()
                     progress_text.empty()

@@ -13,6 +13,7 @@ from typing import Dict, List
 import torch
 import whisper
 
+from silence_chunker import SilenceChunkingConfig, transcribe_with_silence_chunks
 from whisper_options import build_transcribe_options
 
 
@@ -120,6 +121,35 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="単語レベルのタイムスタンプ算出を無効化",
     )
+    parser.add_argument(
+        "--disable_silence_chunking",
+        action="store_true",
+        help="無音検出によるチャンク分割を無効化します（長時間音声での重複防止機能をオフ）",
+    )
+    parser.add_argument(
+        "--silence_min_len",
+        type=int,
+        default=700,
+        help="無音と判定する最小持続時間(ms)。デフォルト700ms",
+    )
+    parser.add_argument(
+        "--silence_threshold_offset",
+        type=float,
+        default=16.0,
+        help="平均音量から何dB下を無音とみなすかのオフセット（例:16dB）",
+    )
+    parser.add_argument(
+        "--silence_seek_step",
+        type=int,
+        default=5,
+        help="無音検出時のシークステップ(ms)。小さいほど精度向上",
+    )
+    parser.add_argument(
+        "--silence_padding",
+        type=int,
+        default=0,
+        help="チャンク毎に前後へ付与する余白(ms)",
+    )
     return parser.parse_args()
 
 
@@ -178,7 +208,20 @@ def main() -> int:
         },
     )
 
-    result = model.transcribe(args.file, **transcribe_options)
+    silence_chunk_config = SilenceChunkingConfig(
+        enabled=not args.disable_silence_chunking,
+        min_silence_len=args.silence_min_len,
+        silence_threshold_offset=args.silence_threshold_offset,
+        seek_step=args.silence_seek_step,
+        padding_ms=args.silence_padding,
+    )
+
+    result = transcribe_with_silence_chunks(
+        model,
+        args.file,
+        transcribe_options,
+        silence_chunk_config,
+    )
 
     output_content = render_output(result, args.output_format)
     if output_path:

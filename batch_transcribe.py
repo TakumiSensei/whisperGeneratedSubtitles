@@ -15,6 +15,11 @@ import torch
 import whisper
 from whisper.utils import get_writer
 
+from silence_chunker import (
+    SilenceChunkingConfig,
+    build_chunk_config_from_dict,
+    transcribe_with_silence_chunks,
+)
 from whisper_options import build_transcribe_options
 
 SUPPORTED_OUTPUT_FORMATS = {"txt", "srt", "vtt"}
@@ -113,6 +118,12 @@ def validate_config(config: Dict[str, Any], config_dir: Path) -> Dict[str, Any]:
     except ValueError as exc:
         raise ConfigError(str(exc)) from exc
 
+    try:
+        silence_chunking = build_chunk_config_from_dict(config.get("silence_chunking"))
+    except ValueError as exc:
+        raise ConfigError(str(exc)) from exc
+    validated["silence_chunking"] = silence_chunking
+
     return validated
 
 
@@ -165,6 +176,8 @@ def main() -> int:
     writer = get_writer(config["output_format"], str(output_dir))
     base_transcribe_options: Dict[str, Any] = dict(config["transcribe_options"])  # 安全な精度重視設定
 
+    chunk_config: SilenceChunkingConfig = config["silence_chunking"]
+
     has_error = False
     for mp3_file in mp3_files:
         start_time = time.time()
@@ -174,7 +187,12 @@ def main() -> int:
         print(f"[INFO] '{mp3_file.name}' の処理を開始します。", file=sys.stderr)
 
         try:
-            result = model.transcribe(str(mp3_file), **base_transcribe_options)
+            result = transcribe_with_silence_chunks(
+                model,
+                str(mp3_file),
+                base_transcribe_options,
+                chunk_config,
+            )
             writer(result, output_stem)
             elapsed = time.time() - start_time
             print(f"[SUCCESS] {mp3_file.name} -> {output_path.name} ({elapsed:.2f}秒)")

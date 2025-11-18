@@ -1,5 +1,5 @@
 {
-  "model": "large",
+  "model": "turbo",
   "language": "Japanese",
   "task": "transcribe",
   "device": "cuda",
@@ -11,5 +11,12 @@
     "beam_size": 5,
     "patience": 1.0,
     "word_timestamps": true
+  },
+  "silence_chunking": {
+    "enabled": true,
+    "min_silence_len": 700,
+    "silence_threshold_offset": 16,
+    "seek_step": 5,
+    "padding_ms": 200
   }
 }
